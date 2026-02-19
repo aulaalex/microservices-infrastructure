@@ -1,0 +1,47 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ms-postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: onboard_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U admin -d onboard_db" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  onboard-service:
+    build: ../onboard-service
+    container_name: ms-onboard
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://admin:password@postgres:5432/onboard_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  compliance-service:
+    build: ../compliance-service
+    container_name: ms-compliance
+    environment:
+      DATABASE_URL: postgres://admin:password@postgres:5432/onboard_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  account-manager-service:
+    build: ../account-manager-service
+    container_name: ms-account-manager
+    environment:
+      DATABASE_URL: postgres://admin:password@postgres:5432/onboard_db
+    depends_on:
+      postgres:
+        condition: service_healthy
